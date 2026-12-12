@@ -1,0 +1,12 @@
+services:
+  raidstatic:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?Set DISCORD_TOKEN in .env}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-1569797746016264223}
+    volumes:
+      - raidstatic-data:/app/data
+volumes:
+  raidstatic-data:
