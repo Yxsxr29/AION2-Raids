@@ -88,7 +88,7 @@ function panel(key) {
     };
     case 'raids': return {
       embeds: [embed('AION 2 raids', 'Select a raid to create a group.')],
-      components: [row(new StringSelectMenuBuilder().setCustomId('raid:new')
+      components: [row(new StringSelectMenuBuilder().setCustomId(`raid:new:${randomUUID()}`)
         .setPlaceholder('Select a raid').addOptions({ label: 'Ludra', value: 'ludra' }))],
     };
     case 'tickets': return {
@@ -378,7 +378,14 @@ client.on(Events.InteractionCreate, async interaction => {
     if (!id.startsWith('ticket:') && !isMember(interaction)) {
       return await interaction.reply({ content: 'You need the Member role to use this feature.', flags: onlyMe });
     }
-    if (id === 'raid:new') return await showRaidForm(interaction);
+    if (interaction.isStringSelectMenu() && (id === 'raid:new' || id.startsWith('raid:new:'))) {
+      await showRaidForm(interaction);
+      // Replace the select with a fresh ID so Discord clears its previous selection.
+      await interaction.message.edit({ components: panel('raids').components }).catch(error => {
+        console.error('Could not reset the raid selector:', error);
+      });
+      return;
+    }
     if (id === 'character:search') return await interaction.showModal(new ModalBuilder()
       .setCustomId('character:query').setTitle('Find your AION 2 character')
       .addComponents(row(new TextInputBuilder().setCustomId('name').setLabel('Character name')
