@@ -226,6 +226,7 @@ async function handle(interaction) {
     const keyword = interaction.fields.getTextInputValue('name').trim();
     if (!keyword) return reply('Enter a character name.');
     const search = await searchCharacters(keyword);
+    console.info(`Character search: ${search.results.length} matches, partial=${search.partial}`);
     if (!search.results.length) return reply(search.partial
       ? 'No matches in the available regions. Some regions could not be searched.'
       : 'No characters found.');
@@ -241,19 +242,25 @@ async function handle(interaction) {
     const [, action, id, page] = customId.split(':');
     const search = searches.get(id);
     if (!search || search.userId !== user.id || search.expires < Date.now()) {
+      console.info('Character selection rejected: search expired or unavailable');
       return reply('This search has expired. Start a new search.');
     }
     if (action === 'page') return interaction.editReply(searchPage(id, search, Number(page)));
-    if (raidMembership(user.id)) return reply('Leave your raid groups before changing your character.');
+    if (raidMembership(user.id)) {
+      console.info('Character link rejected: active raid membership');
+      return reply('Leave your raid groups before changing your character.');
+    }
     const choice = search.results[Number(interaction.values[0])];
     if (!choice) return reply('This selection is invalid.');
     if (all('character').some(character => character.id !== user.id
       && characterKey({ ...character, id: character.characterId }) === characterKey(choice))) {
+      console.info('Character link rejected: already linked to another Discord account');
       return reply('This character is already linked to another Discord account.');
     }
     const profile = await characterProfile(choice);
     save('character', user.id, { ...profile, characterId: profile.id });
     searches.delete(id);
+    console.info('Character linked successfully');
     return reply(`Linked **${profile.name}** (${profile.className}, ${profile.server ?? profile.region}).`);
   }
   if (customId === 'character:unlink') {
@@ -376,6 +383,9 @@ client.on(Events.InteractionCreate, async interaction => {
   if (!/^(raid|character|ticket):/.test(id)) return;
   try {
     if (!id.startsWith('ticket:') && !isMember(interaction)) {
+      if (id.startsWith('character:')) {
+        console.info('Character interaction rejected: missing Member role');
+      }
       return await interaction.reply({ content: 'You need the Member role to use this feature.', flags: onlyMe });
     }
     if (interaction.isStringSelectMenu() && (id === 'raid:new' || id.startsWith('raid:new:'))) {
